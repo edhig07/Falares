@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>The Chronicle of Falares</title>
+<style>
+  :root{
+    --ink: #12151c;
+    --ink-2: #191d26;
+    --parchment: #ece4d1;
+    --parchment-dim: #b8ae97;
+    --gold: #c9a24b;
+    --gold-dim: #8a7538;
+    --saf: #c17a5e;
+    --saf-glow: rgba(193,122,94,0.16);
+    --taf: #5f8f74;
+    --taf-glow: rgba(95,143,116,0.16);
+    --major-stroke: #f0e6c8;
+  }
+  *{box-sizing:border-box;}
+  html,body{
+    margin:0; padding:0; height:100%;
+    background:
+      radial-gradient(ellipse at 20% 0%, rgba(201,162,75,0.06), transparent 55%),
+      radial-gradient(ellipse at 80% 100%, rgba(95,143,116,0.07), transparent 55%),
+      var(--ink);
+    color:var(--parchment);
+    font-family: Georgia, 'Iowan Old Style', 'Palatino Linotype', serif;
+    overflow:hidden;
+  }
+  .app{ display:flex; flex-direction:column; height:100vh; }
+
+  header{
+    padding:22px 28px 14px;
+    border-bottom:1px solid rgba(201,162,75,0.25);
+    display:flex; align-items:flex-end; justify-content:space-between; gap:20px;
+    flex-wrap:wrap;
+  }
+  .title-block h1{
+    margin:0; font-size:26px; letter-spacing:0.03em; font-weight:400;
+    color:var(--parchment);
+  }
+  .title-block h1 em{ color:var(--gold); font-style:normal; }
+  .title-block p{
+    margin:4px 0 0; font-family: 'Courier New', monospace; font-size:11.5px;
+    letter-spacing:0.14em; text-transform:uppercase; color:var(--parchment-dim);
+  }
+  .legend{
+    display:flex; gap:18px; align-items:center;
+    font-family:'Courier New', monospace; font-size:11px; letter-spacing:0.06em;
+    color:var(--parchment-dim); text-transform:uppercase;
+  }
+  .legend .swatch{ display:inline-flex; align-items:center; gap:7px; }
+  .legend .dot{ width:9px; height:9px; border-radius:50%; display:inline-block; }
+  .legend .diamond{ width:9px; height:9px; transform:rotate(45deg); display:inline-block; border:1.5px solid var(--major-stroke); background:transparent; }
+
+  .controls{
+    display:flex; align-items:center; gap:8px;
+  }
+  .controls button{
+    background:transparent; border:1px solid var(--gold-dim); color:var(--gold);
+    width:30px; height:30px; border-radius:3px; cursor:pointer;
+    font-family:'Courier New', monospace; font-size:15px; line-height:1;
+    transition: all .15s ease;
+  }
+  .controls button:hover{ background:rgba(201,162,75,0.12); border-color:var(--gold); }
+  .controls .zoomlabel{ font-family:'Courier New', monospace; font-size:11px; color:var(--parchment-dim); width:44px; text-align:center; }
+
+  .stage{
+    position:relative; flex:1; overflow:auto;
+    cursor:grab;
+  }
+  .stage.dragging{ cursor:grabbing; }
+  .track{
+    position:relative; height:100%;
+  }
+
+  .era-band{ position:absolute; top:0; bottom:0; }
+  .era-label{
+    position:absolute; top:14px; font-family:'Courier New', monospace;
+    font-size:11px; letter-spacing:0.22em; text-transform:uppercase; opacity:0.55;
+  }
+  .boundary{
+    position:absolute; top:0; bottom:0; width:1px;
+    background: repeating-linear-gradient(180deg, var(--gold) 0 6px, transparent 6px 12px);
+    opacity:0.5;
+  }
+  .boundary-tag{
+    position:absolute; top:38px; transform:translateX(-50%);
+    font-family:'Courier New', monospace; font-size:10px; letter-spacing:0.08em;
+    color:var(--gold); background:var(--ink); padding:2px 8px; border:1px solid var(--gold-dim);
+    white-space:nowrap; border-radius:2px;
+  }
+
+  .spine{
+    position:absolute; left:0; right:0; top:50%;
+    height:1px; background: linear-gradient(90deg, transparent, var(--gold-dim) 4%, var(--gold-dim) 96%, transparent);
+  }
+  .tick{
+    position:absolute; top:calc(50% - 5px); width:1px; height:10px; background:rgba(236,228,209,0.25);
+  }
+  .tick-label{
+    position:absolute; top:calc(50% + 8px); transform:translateX(-50%);
+    font-family:'Courier New', monospace; font-size:9.5px; color:var(--parchment-dim); opacity:0.6; white-space:nowrap;
+  }
+
+  .event{
+    position:absolute; display:flex; flex-direction:column; align-items:center;
+    cursor:pointer;
+  }
+  .event .stem{
+    position:absolute; left:50%; width:1px; background:rgba(236,228,209,0.35);
+  }
+  .event.up .stem{ bottom:50%; }
+  .event.down .stem{ top:50%; }
+
+  .marker{
+    width:11px; height:11px; position:relative; z-index:3;
+    transition: transform .15s ease;
+  }
+  .marker.dot{ border-radius:50%; }
+  .marker.diamond{ transform:rotate(45deg); }
+  .event.up .marker.diamond{ margin-bottom:0; }
+  .event:hover .marker{ transform:scale(1.35); }
+  .event.up .marker.diamond:hover{ transform:rotate(45deg) scale(1.35); }
+  .event.down .marker.diamond{ transform:rotate(45deg); }
+
+  .event-label{
+    position:absolute; width:150px; font-size:12.5px; line-height:1.3;
+    font-family: Georgia, serif; color:var(--parchment);
+    padding:2px 0;
+  }
+  .event.up .event-label{ bottom:calc(50% + 30px); text-align:center; left:50%; transform:translateX(-50%); }
+  .event.down .event-label{ top:calc(50% + 30px); text-align:center; left:50%; transform:translateX(-50%); }
+  .event-year{
+    display:block; font-family:'Courier New', monospace; font-size:10px; letter-spacing:0.05em;
+    margin-top:2px; opacity:0.7;
+  }
+
+  .event.saf .marker{ background:var(--saf); box-shadow:0 0 0 4px var(--saf-glow); }
+  .event.taf .marker{ background:var(--taf); box-shadow:0 0 0 4px var(--taf-glow); }
+  .event.saf.major .marker{ background:transparent; border:2px solid var(--saf); box-shadow:0 0 0 4px var(--saf-glow); }
+  .event.taf.major .marker{ background:transparent; border:2px solid var(--taf); box-shadow:0 0 0 4px var(--taf-glow); }
+
+  .present{
+    position:absolute; top:0; bottom:0; width:1px; background:var(--gold);
+  }
+  .present-seal{
+    position:absolute; top:50%; transform:translate(-50%,-50%);
+    width:34px; height:34px; border-radius:50%;
+    border:1.5px solid var(--gold); background:var(--ink);
+    display:flex; align-items:center; justify-content:center;
+    font-family:'Courier New', monospace; font-size:8px; letter-spacing:0.05em;
+    color:var(--gold); text-align:center; z-index:4;
+  }
+  .present-tag{
+    position:absolute; top:calc(50% - 52px); transform:translateX(-50%);
+    font-family:'Courier New', monospace; font-size:10px; color:var(--gold);
+    letter-spacing:0.08em; white-space:nowrap;
+  }
+
+  .panel{
+    position:fixed; right:0; top:0; bottom:0; width:340px;
+    background:var(--ink-2); border-left:1px solid rgba(201,162,75,0.3);
+    padding:26px 24px; transform:translateX(100%);
+    transition: transform .25s ease;
+    z-index:10; overflow-y:auto;
+  }
+  .panel.open{ transform:translateX(0); }
+  .panel .close{
+    position:absolute; top:18px; right:20px; background:none; border:none;
+    color:var(--parchment-dim); font-size:18px; cursor:pointer; font-family:'Courier New',monospace;
+  }
+  .panel .tag{
+    display:inline-block; font-family:'Courier New', monospace; font-size:10.5px;
+    letter-spacing:0.1em; text-transform:uppercase; padding:3px 9px; border-radius:2px;
+    margin-bottom:14px;
+  }
+  .panel.saf-tag .tag{ background:var(--saf-glow); color:var(--saf); border:1px solid var(--saf); }
+  .panel.taf-tag .tag{ background:var(--taf-glow); color:var(--taf); border:1px solid var(--taf); }
+  .panel h2{ margin:0 0 6px; font-size:21px; font-weight:400; line-height:1.25; }
+  .panel .yr{ font-family:'Courier New', monospace; font-size:12px; color:var(--parchment-dim); margin-bottom:18px; display:block; }
+  .panel p{ font-size:14.5px; line-height:1.65; color:var(--parchment); opacity:0.9; }
+  .panel .flags{ margin-top:18px; display:flex; gap:8px; flex-wrap:wrap; }
+  .panel .flag{
+    font-family:'Courier New', monospace; font-size:10px; letter-spacing:0.06em;
+    text-transform:uppercase; color:var(--parchment-dim); border:1px solid rgba(236,228,209,0.25);
+    padding:3px 8px; border-radius:2px;
+  }
+
+  .hint{
+    position:absolute; bottom:14px; left:28px;
+    font-family:'Courier New', monospace; font-size:10.5px; color:var(--parchment-dim);
+    opacity:0.5; letter-spacing:0.05em;
+  }
+
+  .statusbar{
+    position:absolute; bottom:14px; right:28px;
+    font-family:'Courier New', monospace; font-size:10.5px; letter-spacing:0.05em;
+    padding:4px 10px; border-radius:2px; z-index:5;
+  }
+  .statusbar.ok{ color:var(--taf); opacity:0.7; }
+  .statusbar.loading{ color:var(--gold); opacity:0.8; }
+  .statusbar.error{ color:var(--saf); border:1px solid var(--saf); background:var(--saf-glow); }
+
+  ::-webkit-scrollbar{ height:10px; }
+  ::-webkit-scrollbar-track{ background:var(--ink); }
+  ::-webkit-scrollbar-thumb{ background:var(--gold-dim); border-radius:5px; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="title-block">
+      <h1>The Chronicle of <em>Falares</em></h1>
+      <p>A record of ages, wars, and foundings</p>
+    </div>
+    <div class="legend">
+      <span class="swatch"><span class="dot" style="background:var(--saf)"></span> Second Age (SAF)</span>
+      <span class="swatch"><span class="dot" style="background:var(--taf)"></span> Third Age (TAF)</span>
+      <span class="swatch"><span class="diamond"></span> Major Event</span>
+    </div>
+    <div class="controls">
+      <button id="refresh" title="Refresh from Notion">&#8635;</button>
+      <button id="zoomOut">&minus;</button>
+      <span class="zoomlabel" id="zoomLabel">100%</span>
+      <button id="zoomIn">+</button>
+    </div>
+  </header>
+
+  <div class="stage" id="stage">
+    <div class="track" id="track"></div>
+    <div class="statusbar" id="statusbar"></div>
+  </div>
+
+  <div class="hint">drag to scroll &middot; click a marker for details</div>
+</div>
+
+<div class="panel" id="panel">
+  <button class="close" id="closePanel">&times; close</button>
+  <span class="tag" id="panelTag"></span>
+  <h2 id="panelTitle"></h2>
+  <span class="yr" id="panelYear"></span>
+  <p id="panelDesc"></p>
+  <div class="flags" id="panelFlags"></div>
+</div>
+
+<script>
+// ============================================================
+// Point this at your deployed Cloudflare Worker URL, e.g.:
+// const WORKER_URL = "https://falares-timeline.yourname.workers.dev";
+// Leave as null to always use the fallback data below.
+// ============================================================
+const WORKER_URL = null;
+
+// x = -YBTAF, so time moves left (past) to right (present/future)
+// This fallback data is used if WORKER_URL is unset, or if the live
+// fetch fails (e.g. offline, misconfigured worker).
+const fallbackEvents = [
+  {name:"The Engulfer's War", saf:23, ybtaf:2978, major:true, ageEvent:false, desc:"A conflict recorded early in the Second Age. Details of the campaign are still being compiled into the chronicle."},
+  {name:"Founding of Lux", saf:437, ybtaf:2564, major:true, ageEvent:true, desc:"A small fishing village rises on the coast beside a ruined lighthouse. Within centuries its mastery of the sea will let it rival Falar itself."},
+  {name:"Completion of the Ikza Bridge", saf:458, ybtaf:2543, major:false, ageEvent:true, desc:"Engineer Ikza Yktig completes her first great success spanning the Xiv River \u2014 the founding triumph of dragonborn architecture, still standing today."},
+  {name:"Founding of Gerrick", saf:617, ybtaf:2384, major:true, ageEvent:true, desc:"Founded north of Iz after a tunnel is driven through the Jagged Mountains. Quickly becomes the second-largest draconic city."},
+  {name:"Founding of Vikzarren", saf:684, ybtaf:2317, major:false, ageEvent:true, desc:"Founded on the southern edge of draconic influence \u2014 later the flashpoint of the war against the orcs."},
+  {name:"Start of the Dragonborn\u2013Orc War", saf:804, ybtaf:2197, major:true, ageEvent:false, desc:"An orcish warband annihilates a village near Vikzarren, opening a war that nearly breaks the fledgling draconic army."},
+  {name:"End of the Dragonborn\u2013Orc War", saf:815, ybtaf:2186, major:true, ageEvent:false, desc:"Korzai Tekvika, once a private, leads the New Draconic Army to final victory and marches on Iz, founding the era of military rule."},
+  {name:"Start of the Draconic Civil War", saf:865, ybtaf:2136, major:true, ageEvent:false, desc:"Korzai dies of old age. His twins Aeva and Ormilik both claim the succession, splitting Iz and Gerrick into open war."},
+  {name:"Founding of Na'Fala", saf:1273, ybtaf:1728, major:true, ageEvent:false, desc:"After the Forging Fire burns a tenth of Lux, Cilardra, Li'sandrel, and Ovander form the Trident \u2014 the modern Na'Falarian government, with Lux as capital."},
+  {name:"Magnum Reporia signed; Spoke created", saf:1897, ybtaf:1104, major:false, ageEvent:true, desc:"Ends decades of unrest by creating the Spoke, a seven-seat elected body that can unanimously overrule the Trident."},
+  {name:"Founding of the Izgerrick Empire", saf:1909, ybtaf:1092, major:true, ageEvent:true, desc:"Generals Dozvin Aervio and Kava Tibkev unite Iz and Gerrick under a Supreme General, spurred by the arrival of elvish delegations from Na'Fala."},
+  {name:"Founding of Farhaven", saf:2143, ybtaf:858, major:true, ageEvent:false, desc:"Vares builds its own port city, rivalling Orespera's growing trade dominance."},
+  {name:"Fall of the Milaamic Republic", saf:2288, ybtaf:713, major:true, ageEvent:false, desc:"The Holy Protectors seize the Senate. The Church of Seasons takes total control, founding the Holy Kingdom of Milaam."},
+  {name:"Start of the War of the Solstice", saf:2356, ybtaf:645, major:true, ageEvent:true, desc:"Vares besieges Orespera during the Summer Solstice, beginning a seven-year war of attrition."},
+  {name:"End of the War of the Solstice", saf:2363, ybtaf:638, major:true, ageEvent:true, desc:"Orespera is absorbed into the Varessian Kingdom, but keeps its own flag and the right to elect its own Governor."},
+  {name:"Start of the War of Fury", saf:2656, ybtaf:345, major:false, ageEvent:false, desc:"Izgerrick launches a sudden invasion; Orespera, which withstood Vares for seven years, falls in hours."},
+  {name:"End of the War of Fury \u2014 Second Age ends", saf:2657, ybtaf:344, major:false, ageEvent:false, desc:"Peace is signed. The dragonborn are driven back to their continent. Three superpowers \u2014 elves, dragonborn, and humans \u2014 are formally recognized."},
+  {name:"Conclave Compromise creates the Conclave", taf:23, ybtaf:-22, major:false, ageEvent:true, desc:"After 88 days of deliberation in Milaam, power is split: 50% Church of Seasons, 30% other faiths, 20% aristocracy, 10% military."},
+  {name:"Start of the Crossed War", taf:128, ybtaf:-127, major:false, ageEvent:true, desc:"Joseph Briggs II declares himself Emperor and marches on Valstaad."},
+  {name:"End of the Crossed War", taf:135, ybtaf:-134, major:true, ageEvent:true, desc:"Valstaad's defense holds. The two sides broker closer political ties while Valstaad remains independent."},
+  {name:"The Veil Collapse", taf:312, ybtaf:-311, major:true, ageEvent:false, desc:"Planar rifts tear open across all of Falares without warning. The material plane comes within reach of total annihilation."},
+  {name:"The Sacred Seven close the Veil Collapse", taf:313, ybtaf:-312, major:false, ageEvent:true, desc:"Lucien Brightstar's party enters the rifts. A year later three survivors emerge and the rifts seal. Lucien does not return."},
+  {name:"Valstaad joins the Imperial Kingdom of Varessia", taf:344, ybtaf:-343, major:true, ageEvent:false, desc:"The Heroes of Valstaad topple the corrupt noble Halifax; Gabriel Meyer is installed and Valstaad formally joins the Empire."}
+];
+
+fallbackEvents.forEach(e => { e.x = -e.ybtaf; e.age = e.saf !== undefined ? 'SAF' : 'TAF'; e.yr = e.saf !== undefined ? e.saf : e.taf; });
+
+const track = document.getElementById('track');
+const stage = document.getElementById('stage');
+const statusbar = document.getElementById('statusbar');
+let pxPerYear = 2.1;
+const MIN_ZOOM = 0.6, MAX_ZOOM = 4.5;
+let zoom = 1;
+let events = fallbackEvents;
+let minX, maxX, xs;
+
+function computeBounds(){
+  xs = events.map(e => e.x);
+  minX = Math.min(...xs) - 150;
+  maxX = Math.max(...xs) + 260;
+}
+computeBounds();
+
+function setStatus(kind, text){
+  statusbar.className = 'statusbar ' + kind;
+  statusbar.textContent = text;
+}
+
+async function loadEvents(){
+  if (!WORKER_URL){
+    setStatus('ok', 'showing bundled data \u2014 set WORKER_URL for live sync');
+    return;
+  }
+  setStatus('loading', 'syncing with Notion\u2026');
+  try {
+    const res = await fetch(WORKER_URL, { cache: 'no-store' });
+    if (!res.ok) throw new Error('worker returned ' + res.status);
+    const data = await res.json();
+    if (data.error) throw new Error(JSON.stringify(data.error));
+    if (!Array.isArray(data) || data.length === 0) throw new Error('empty response');
+
+    data.forEach(e => { e.x = -e.ybtaf; });
+    events = data;
+    computeBounds();
+    render();
+    setStatus('ok', 'synced \u00b7 ' + events.length + ' events \u00b7 ' + new Date().toLocaleTimeString());
+  } catch (err) {
+    console.error('Live fetch failed, using fallback data:', err);
+    events = fallbackEvents;
+    computeBounds();
+    render();
+    setStatus('error', 'live sync failed \u2014 showing bundled data');
+  }
+}
+
+function render(){
+  track.innerHTML = '';
+  const scale = pxPerYear * zoom;
+  const totalWidth = (maxX - minX) * scale;
+  track.style.width = totalWidth + 'px';
+
+  function toPx(x){ return (x - minX) * scale; }
+
+  // era bands
+  const boundaryX = toPx(0);
+  const safBand = document.createElement('div');
+  safBand.className = 'era-band';
+  safBand.style.left = '0px';
+  safBand.style.width = boundaryX + 'px';
+  safBand.style.background = 'linear-gradient(180deg, var(--saf-glow), transparent 40%, transparent 60%, var(--saf-glow))';
+  track.appendChild(safBand);
+
+  const tafBand = document.createElement('div');
+  tafBand.className = 'era-band';
+  tafBand.style.left = boundaryX + 'px';
+  tafBand.style.width = (totalWidth - boundaryX) + 'px';
+  tafBand.style.background = 'linear-gradient(180deg, var(--taf-glow), transparent 40%, transparent 60%, var(--taf-glow))';
+  track.appendChild(tafBand);
+
+  const safLabel = document.createElement('div');
+  safLabel.className = 'era-label';
+  safLabel.style.left = '20px';
+  safLabel.style.color = 'var(--saf)';
+  safLabel.textContent = 'Second Age of Falares';
+  track.appendChild(safLabel);
+
+  const tafLabel = document.createElement('div');
+  tafLabel.className = 'era-label';
+  tafLabel.style.left = (boundaryX + 20) + 'px';
+  tafLabel.style.color = 'var(--taf)';
+  tafLabel.textContent = 'Third Age of Falares';
+  track.appendChild(tafLabel);
+
+  const boundary = document.createElement('div');
+  boundary.className = 'boundary';
+  boundary.style.left = boundaryX + 'px';
+  track.appendChild(boundary);
+
+  const boundaryTag = document.createElement('div');
+  boundaryTag.className = 'boundary-tag';
+  boundaryTag.style.left = boundaryX + 'px';
+  boundaryTag.textContent = 'End of 2nd Age \u2192 Dawn of 3rd Age';
+  track.appendChild(boundaryTag);
+
+  // spine
+  const spine = document.createElement('div');
+  spine.className = 'spine';
+  track.appendChild(spine);
+
+  // ticks every 200 years
+  const tickStep = 200;
+  const startTick = Math.ceil(minX / tickStep) * tickStep;
+  for(let t = startTick; t <= maxX; t += tickStep){
+    const tick = document.createElement('div');
+    tick.className = 'tick';
+    tick.style.left = toPx(t) + 'px';
+    track.appendChild(tick);
+    const label = document.createElement('div');
+    label.className = 'tick-label';
+    label.style.left = toPx(t) + 'px';
+    const age = t <= 0 ? 'SAF' : 'TAF';
+    const val = t <= 0 ? -t : t;
+    if (val !== 0) { label.textContent = val + ' ' + age; track.appendChild(label); }
+  }
+
+  // present marker (after last event)
+  const presentX = Math.max(...xs) + 60;
+  const presentPx = toPx(presentX);
+  const presentLine = document.createElement('div');
+  presentLine.className = 'present';
+  presentLine.style.left = presentPx + 'px';
+  track.appendChild(presentLine);
+  const seal = document.createElement('div');
+  seal.className = 'present-seal';
+  seal.style.left = presentPx + 'px';
+  seal.textContent = 'NOW';
+  track.appendChild(seal);
+  const presentTag = document.createElement('div');
+  presentTag.className = 'present-tag';
+  presentTag.style.left = presentPx + 'px';
+  presentTag.textContent = '\u2248 344 TAF';
+  track.appendChild(presentTag);
+
+  // events, alternating up/down
+  events.forEach((e, i) => {
+    const el = document.createElement('div');
+    const dir = i % 2 === 0 ? 'up' : 'down';
+    el.className = `event ${e.age.toLowerCase()} ${dir} ${e.major ? 'major' : ''}`;
+    el.style.left = toPx(e.x) + 'px';
+    el.style.top = '0';
+    el.style.height = '100%';
+
+    const stem = document.createElement('div');
+    stem.className = 'stem';
+    stem.style.height = '30px';
+    el.appendChild(stem);
+
+    const marker = document.createElement('div');
+    marker.className = 'marker ' + (e.major ? 'diamond' : 'dot');
+    marker.style.position = 'absolute';
+    marker.style.top = '50%';
+    marker.style.left = '50%';
+    marker.style.transform = e.major ? 'translate(-50%,-50%) rotate(45deg)' : 'translate(-50%,-50%)';
+    el.appendChild(marker);
+
+    const label = document.createElement('div');
+    label.className = 'event-label';
+    label.innerHTML = e.name + '<span class="event-year">' + e.yr + ' ' + e.age + '</span>';
+    el.appendChild(label);
+
+    el.addEventListener('click', () => openPanel(e));
+    track.appendChild(el);
+  });
+}
+
+function openPanel(e){
+  const panel = document.getElementById('panel');
+  panel.className = 'panel open ' + (e.age === 'SAF' ? 'saf-tag' : 'taf-tag');
+  document.getElementById('panelTag').textContent = e.age === 'SAF' ? 'Second Age' : 'Third Age';
+  document.getElementById('panelTitle').textContent = e.name;
+  document.getElementById('panelYear').textContent = e.yr + ' ' + e.age + '  \u00b7  ' + e.ybtaf + ' YBTAF';
+  document.getElementById('panelDesc').textContent = e.desc;
+  const flags = document.getElementById('panelFlags');
+  flags.innerHTML = '';
+  if (e.major) { const f = document.createElement('span'); f.className='flag'; f.textContent='Major Event'; flags.appendChild(f); }
+  if (e.ageEvent) { const f = document.createElement('span'); f.className='flag'; f.textContent='Age-Defining'; flags.appendChild(f); }
+}
+document.getElementById('closePanel').addEventListener('click', () => {
+  document.getElementById('panel').className = 'panel';
+});
+
+// zoom
+document.getElementById('zoomIn').addEventListener('click', () => { zoom = Math.min(MAX_ZOOM, zoom * 1.25); updateZoom(); });
+document.getElementById('zoomOut').addEventListener('click', () => { zoom = Math.max(MIN_ZOOM, zoom / 1.25); updateZoom(); });
+function updateZoom(){
+  document.getElementById('zoomLabel').textContent = Math.round(zoom * 100) + '%';
+  render();
+}
+
+// drag to scroll
+let isDown = false, startX, scrollLeft;
+stage.addEventListener('mousedown', (e) => {
+  isDown = true; stage.classList.add('dragging');
+  startX = e.pageX - stage.offsetLeft; scrollLeft = stage.scrollLeft;
+});
+stage.addEventListener('mouseleave', () => { isDown = false; stage.classList.remove('dragging'); });
+stage.addEventListener('mouseup', () => { isDown = false; stage.classList.remove('dragging'); });
+stage.addEventListener('mousemove', (e) => {
+  if(!isDown) return;
+  e.preventDefault();
+  const x = e.pageX - stage.offsetLeft;
+  const walk = (x - startX) * 1.2;
+  stage.scrollLeft = scrollLeft - walk;
+});
+
+document.getElementById('refresh').addEventListener('click', loadEvents);
+
+render();
+loadEvents();
+// initial scroll to show earliest events
+setTimeout(() => { stage.scrollLeft = 0; }, 50);
+</script>
+</body>
+</html>

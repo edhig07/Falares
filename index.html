@@ -386,7 +386,24 @@ function render(){
   spine.className = 'spine';
   track.appendChild(spine);
 
-  document.getElementById('panelYear').textContent = e.yr + ' ' + e.age + '  \u00b7  ' + e.ybtaf + ' YBTAF';
+  // ticks every 200 years — labeled with true in-world calendar years,
+  // increasing left-to-right (not a YBTAF countdown). SAF year = x + 3001,
+  // TAF year = x + 1, derived from the fixed SAF/TAF epoch in the data.
+  const tickStep = 200;
+  const startTick = Math.ceil(minX / tickStep) * tickStep;
+  for(let t = startTick; t <= maxX; t += tickStep){
+    const tick = document.createElement('div');
+    tick.className = 'tick';
+    tick.style.left = toPx(t) + 'px';
+    track.appendChild(tick);
+    const label = document.createElement('div');
+    label.className = 'tick-label';
+    label.style.left = toPx(t) + 'px';
+    const isSAF = t < 0;
+    const age = isSAF ? 'SAF' : 'TAF';
+    const val = isSAF ? (t + 3001) : (t + 1);
+    if (val > 0) { label.textContent = val + ' ' + age; track.appendChild(label); }
+  }
 
   // present marker (after last event)
   const presentX = Math.max(...xs) + 60;
@@ -467,13 +484,13 @@ function render(){
     track.appendChild(el);
   });
 }
-
+  
 function openPanel(e){
   const panel = document.getElementById('panel');
   panel.className = 'panel open ' + (e.age === 'SAF' ? 'saf-tag' : 'taf-tag');
   document.getElementById('panelTag').textContent = e.age === 'SAF' ? 'Second Age' : 'Third Age';
   document.getElementById('panelTitle').textContent = e.name;
-  document.getElementById('panelYear').textContent = e.yr + ' ' + e.age + '  \u00b7  ' + e.ybtaf + ' YBTAF';
+document.getElementById('panelYear').textContent = e.yr + ' ' + e.age;
   document.getElementById('panelDesc').textContent = e.desc;
   const flags = document.getElementById('panelFlags');
   flags.innerHTML = '';

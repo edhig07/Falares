@@ -130,8 +130,8 @@
     font-family: Georgia, serif; color:var(--parchment);
     padding:2px 0;
   }
-  .event.up .event-label{ bottom:calc(50% + 30px); text-align:center; left:50%; transform:translateX(-50%); }
-  .event.down .event-label{ top:calc(50% + 30px); text-align:center; left:50%; transform:translateX(-50%); }
+ .event.up .event-label{ text-align:center; left:50%; transform:translateX(-50%); }
+.event.down .event-label{ text-align:center; left:50%; transform:translateX(-50%); }
   .event-year{
     display:block; font-family:'Courier New', monospace; font-size:10px; letter-spacing:0.05em;
     margin-top:2px; opacity:0.7;
@@ -420,10 +420,39 @@ function render(){
   presentTag.textContent = '\u2248 344 TAF';
   track.appendChild(presentTag);
 
-  // events, alternating up/down
-  events.forEach((e, i) => {
+  // events, laid out with collision-avoidance: each label is assigned to
+  // the nearest free vertical "lane" (alternating up/down, stepping
+  // further out when closer lanes are already occupied at that x-position)
+  const LABEL_WIDTH = 150;
+  const LABEL_GAP = 14;
+  const TIER_STEP = 42;
+  const TIER_BASE = 30;
+  const laneOrder = ['up0','down0','up1','down1','up2','down2','up3','down3','up4','down4','up5','down5'];
+  const laneRightEdge = {};
+
+  const sortedEvents = [...events].sort((a, b) => a.x - b.x);
+  sortedEvents.forEach((e) => {
+    const centerPx = toPx(e.x);
+    const left = centerPx - LABEL_WIDTH / 2;
+    const right = centerPx + LABEL_WIDTH / 2;
+    let chosenLane = laneOrder[laneOrder.length - 1];
+    for (const lane of laneOrder) {
+      const edge = laneRightEdge[lane];
+      if (edge === undefined || left > edge + LABEL_GAP) {
+        chosenLane = lane;
+        break;
+      }
+    }
+    laneRightEdge[chosenLane] = right;
+    e._lane = chosenLane;
+  });
+
+  events.forEach((e) => {
+    const dir = e._lane.startsWith('up') ? 'up' : 'down';
+    const tier = parseInt(e._lane.slice(-1), 10);
+    const offset = TIER_BASE + tier * TIER_STEP;
+
     const el = document.createElement('div');
-    const dir = i % 2 === 0 ? 'up' : 'down';
     el.className = `event ${e.age.toLowerCase()} ${dir} ${e.major ? 'major' : ''}`;
     el.style.left = toPx(e.x) + 'px';
     el.style.top = '0';
@@ -431,7 +460,7 @@ function render(){
 
     const stem = document.createElement('div');
     stem.className = 'stem';
-    stem.style.height = '30px';
+    stem.style.height = offset + 'px';
     el.appendChild(stem);
 
     const marker = document.createElement('div');
@@ -444,6 +473,7 @@ function render(){
 
     const label = document.createElement('div');
     label.className = 'event-label';
+    label.style[dir === 'up' ? 'bottom' : 'top'] = `calc(50% + ${offset + 8}px)`;
     label.innerHTML = e.name + '<span class="event-year">' + e.yr + ' ' + e.age + '</span>';
     el.appendChild(label);
 

@@ -386,21 +386,7 @@ function render(){
   spine.className = 'spine';
   track.appendChild(spine);
 
-  // ticks every 200 years
-  const tickStep = 200;
-  const startTick = Math.ceil(minX / tickStep) * tickStep;
-  for(let t = startTick; t <= maxX; t += tickStep){
-    const tick = document.createElement('div');
-    tick.className = 'tick';
-    tick.style.left = toPx(t) + 'px';
-    track.appendChild(tick);
-    const label = document.createElement('div');
-    label.className = 'tick-label';
-    label.style.left = toPx(t) + 'px';
-    const age = t <= 0 ? 'SAF' : 'TAF';
-    const val = t <= 0 ? -t : t;
-    if (val !== 0) { label.textContent = val + ' ' + age; track.appendChild(label); }
-  }
+  document.getElementById('panelYear').textContent = e.yr + ' ' + e.age + '  \u00b7  ' + e.ybtaf + ' YBTAF';
 
   // present marker (after last event)
   const presentX = Math.max(...xs) + 60;

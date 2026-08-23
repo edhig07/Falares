@@ -401,7 +401,7 @@ function render(){
     label.style.left = toPx(t) + 'px';
     const isSAF = t < 0;
     const age = isSAF ? 'SAF' : 'TAF';
-    const val = isSAF ? (t + 3001) : (t + 1);
+    const val = isSAF ? (t + 2657) : (t + 1);
     if (val > 0) { label.textContent = val + ' ' + age; track.appendChild(label); }
   }
 

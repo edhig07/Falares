@@ -251,7 +251,7 @@
 // const WORKER_URL = "https://falares-timeline.yourname.workers.dev";
 // Leave as null to always use the fallback data below.
 // ============================================================
-const WORKER_URL = null;
+const WORKER_URL = https://falares.eddiencorner.workers.dev/;
 
 // x = -YBTAF, so time moves left (past) to right (present/future)
 // This fallback data is used if WORKER_URL is unset, or if the live

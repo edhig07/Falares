@@ -492,7 +492,7 @@ function openPanel(e){
   const flags = document.getElementById('panelFlags');
   flags.innerHTML = '';
   if (e.major) { const f = document.createElement('span'); f.className='flag'; f.textContent='Major Event'; flags.appendChild(f); }
-  if (e.ageEvent) { const f = document.createElement('span'); f.className='flag'; f.textContent='Age-Defining'; flags.appendChild(f); }
+  if (e.ageEvent) { const f = document.createElement('span'); f.className='flag'; f.textContent='Age-Event'; flags.appendChild(f); }
 }
 document.getElementById('closePanel').addEventListener('click', () => {
   document.getElementById('panel').className = 'panel';
